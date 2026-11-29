@@ -64,7 +64,14 @@ static void hline(int x,int y,int w,eadk_color_t c){if(w>0)fill(x,y,w,1,c);}
 static void line(int x0,int y0,int x1,int y1,eadk_color_t c){int dx=abs(x1-x0),sx=x0<x1?1:-1;int dy=-abs(y1-y0),sy=y0<y1?1:-1;int err=dx+dy;
  for(;;){if(x0>=0&&x0<WW&&y0>=0&&y0<HH)fill(x0,y0,1,1,c);if(x0==x1&&y0==y1)break;int e2=2*err;if(e2>=dy){err+=dy;x0+=sx;}if(e2<=dx){err+=dx;y0+=sy;}}
 }
-static void box_header(const char*heading,const char*section){text_at(heading,13,9,true,WHITE,BG);if(section){char sub[14];snprintf(sub,sizeof(sub),"%.12s",section);text_at(sub,236,14,false,BLUE,BG);}hline(13,36,294,BORDER);}
+static void box_header(const char*heading,const char*section){
+ size_t n=strlen(heading);
+ bool large=n<=12;
+ char safe[37];snprintf(safe,sizeof(safe),"%.29s",heading);
+ text_at(safe,13,large?9:14,large,WHITE,BG);
+ if(section&&n<14){char sub[14];snprintf(sub,sizeof(sub),"%.7s",section);text_at(sub,239,14,false,BLUE,BG);}
+ hline(13,36,294,BORDER);
+}
 static void footer(const char*s){fill(0,211,320,29,BG);hline(13,211,294,BORDER);if(s){char msg[46];snprintf(msg,sizeof(msg),"%.39s",s);text_at(msg,12,217,false,MUTED,BG);}}
 static void text_wrap(const char*s,int x,int y,int width,int first,int max,eadk_color_t fg,eadk_color_t bg){
  char lines[42][38];int n=0,p=0;memset(lines,0,sizeof(lines));if(width>33)width=33;if(width<8)width=8;
@@ -278,7 +285,17 @@ static void show_pages(const char*heading){int pos=0,scroll=0;if(!page_n)return;
  else if(p->kind==P_VARIATION){draw_variation_table();}
  else if(p->kind==P_FORMULA){display_function_expr(&current,19,92,WHITE,CARD);text_wrap(p->body,18,162,28,scroll,2,MUTED,CARD);}
  else{
-    if(p->eq[0]){math_write(p->eq,18,92,CYAN,CARD);hline(19,122,282,BORDER);text_wrap(p->body,18,134,28,scroll,4,WHITE,CARD);}
+    if(p->eq[0]){
+  size_t len=strlen(p->eq);
+  if(len>27){
+    char first[28]={0},second[28]={0};
+    memcpy(first,p->eq,27);
+    strncpy(second,p->eq+27,27);
+    math_write(first,18,85,CYAN,CARD);
+    math_write(second,18,103,CYAN,CARD);
+  }else math_write(p->eq,18,92,CYAN,CARD);
+  hline(19,122,282,BORDER);text_wrap(p->body,18,134,28,scroll,4,WHITE,CARD);
+}
     else text_wrap(p->body,18,93,28,scroll,6,WHITE,CARD);
  }
  footer("GAUCHE PREC  DROITE SUIV  BACK");
