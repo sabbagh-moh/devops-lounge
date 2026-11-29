@@ -1,0 +1,66 @@
+name: Build Log Magic V12 Simplified UX
+on:
+  push:
+    branches:
+      - sti2d-os-native-build
+    paths:
+      - ".sti2d-logmagic-v12/**"
+      - ".github/workflows/logmagic-v12.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official NumWorks ARM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev make python3 xz-utils
+      - name: Assemble native app
+        run: |
+          git clone --depth 1 https://github.com/numworks/epsilon.git /tmp/epsilon
+          APP=/tmp/epsilon/epsilon/external_apps/log_magic
+          mkdir -p "$APP/src"
+          cp .sti2d-ux-v6/main.c .sti2d-ux-v6/engine.c .sti2d-ux-v6/engine.h "$APP/src/"
+          cp .sti2d-ux-v7/wizard.c .sti2d-ux-v7/autopilot.c .sti2d-ux-v7/syscalls.c "$APP/src/"
+          base64 -d .sti2d-ux-v10/source_bundle.tar.xz.b64 | xz -d > /tmp/sti2d_v10.tar
+          mkdir -p /tmp/v10
+          tar -xf /tmp/sti2d_v10.tar -C /tmp/v10
+          cp /tmp/v10/*.c "$APP/src/"
+          python3 .sti2d-ux-v7/patch.py "$APP/src"
+          python3 .sti2d-ux-v8/ux_patch.py "$APP/src/main.c"
+          sed -i "s/for key in ('v10_study_flow','v10_home','v10_mathwrite','v10_derivative_product','v9_equation_ln'):/for key in ('v10_mathwrite',):/" /tmp/v10/patch_v10.py
+          python3 /tmp/v10/patch_v10.py "$APP/src/main.c"
+          cp .sti2d-logmagic-v11/mathdraw.c .sti2d-logmagic-v11/flow.c "$APP/src/"
+          python3 .sti2d-logmagic-v11/patch.py "$APP/src/main.c"
+          python3 .sti2d-logmagic-v12/design.py "$APP/src"
+          python3 .sti2d-logmagic-v11/icon.py "$APP/src/icon.png"
+          test "$(wc -c < "$APP/src/main.c")" -gt 45000
+          grep -q '= "Log Magic";' "$APP/src/main.c"
+          grep -q 'lm_home' "$APP/src/main.c"
+          printf '%s\n' \
+            'APP_NAME = log_magic' \
+            'APP_ICON = src/icon.png' \
+            'OUTPUT_DIR = output' \
+            'SOURCES = $(addprefix src/, main.c engine.c syscalls.c)' \
+            'include ../build/external_app.mak' > "$APP/Makefile"
+          sed -i 's|$(LDFLAGS) $^ -o $@|$(LDFLAGS) $^ -lm -lnosys -o $@|' /tmp/epsilon/epsilon/external_apps/build/external_app.mak
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -I "$APP/src" "$APP/src/engine.c" .sti2d-ux-v7/test_v7.c -lm -o /tmp/log_magic_math_tests
+          /tmp/log_magic_math_tests
+      - name: Compile and validate installable app
+        run: |
+          cd /tmp/epsilon/epsilon/external_apps/log_magic
+          make PLATFORM=device build
+          cp output/device/log_magic.nwa "$GITHUB_WORKSPACE/Log_Magic_V12.nwa"
+          file "$GITHUB_WORKSPACE/Log_Magic_V12.nwa"
+          arm-none-eabi-readelf --wide -S "$GITHUB_WORKSPACE/Log_Magic_V12.nwa" | grep -E 'eadk_app_name|eadk_api_level|eadk_app_icon' || true
+          npx --yes -- nwlink@1.0.0 nwa-bin "$GITHUB_WORKSPACE/Log_Magic_V12.nwa" "$GITHUB_WORKSPACE/Log_Magic_V12.bin"
+          test -s "$GITHUB_WORKSPACE/Log_Magic_V12.bin"
+          ls -lh "$GITHUB_WORKSPACE/Log_Magic_V12.nwa" "$GITHUB_WORKSPACE/Log_Magic_V12.bin"
+      - name: Upload Log Magic
+        uses: actions/upload-artifact@v4
+        with:
+          name: Log_Magic_V12_INSTALLABLE
+          path: |
+            Log_Magic_V12.nwa
+            Log_Magic_V12.bin
+          if-no-files-found: error
