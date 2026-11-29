@@ -1,0 +1,55 @@
+name: Build STI2D Maths V8 Light
+on:
+  push:
+    branches:
+      - sti2d-os-native-build
+    paths:
+      - ".sti2d-ux-v8/**"
+      - ".github/workflows/sti2d-ux-v8.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev make python3
+      - name: Assemble and verify UI source
+        run: |
+          git clone --depth 1 https://github.com/numworks/epsilon.git /tmp/epsilon
+          APP=/tmp/epsilon/epsilon/external_apps/sti2d_mathlight
+          mkdir -p "$APP/src"
+          cp .sti2d-ux-v6/main.c .sti2d-ux-v6/engine.c .sti2d-ux-v6/engine.h "$APP/src/"
+          cp .sti2d-ux-v7/wizard.c .sti2d-ux-v7/autopilot.c .sti2d-ux-v7/syscalls.c "$APP/src/"
+          python3 .sti2d-ux-v7/patch.py "$APP/src"
+          python3 .sti2d-ux-v8/ux_patch.py "$APP/src/main.c"
+          python3 .sti2d-ux-v8/icon_make.py "$APP/src/icon.png"
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -I "$APP/src" "$APP/src/engine.c" .sti2d-ux-v7/test_v7.c -lm -o /tmp/math-tests
+          /tmp/math-tests
+          grep -q 'Votre exercice, simplifie.' "$APP/src/main.c"
+          grep -q '0xF7BE' "$APP/src/main.c"
+          printf '%s\n' \
+            'APP_NAME = sti2d_mathlight' \
+            'APP_ICON = src/icon.png' \
+            'OUTPUT_DIR = output' \
+            'SOURCES = $(addprefix src/, main.c engine.c syscalls.c)' \
+            'include ../build/external_app.mak' > "$APP/Makefile"
+          sed -i 's|$(LDFLAGS) $^ -o $@|$(LDFLAGS) $^ -lm -lnosys -o $@|' /tmp/epsilon/epsilon/external_apps/build/external_app.mak
+      - name: Compile and validate installable EADK binary
+        run: |
+          cd /tmp/epsilon/epsilon/external_apps/sti2d_mathlight
+          make PLATFORM=device build
+          cp output/device/sti2d_mathlight.nwa "$GITHUB_WORKSPACE/STI2D_MATHS_LIGHT_V8.nwa"
+          file "$GITHUB_WORKSPACE/STI2D_MATHS_LIGHT_V8.nwa"
+          npx --yes -- nwlink@1.0.0 nwa-bin "$GITHUB_WORKSPACE/STI2D_MATHS_LIGHT_V8.nwa" "$GITHUB_WORKSPACE/STI2D_MATHS_LIGHT_V8.bin"
+          test -s "$GITHUB_WORKSPACE/STI2D_MATHS_LIGHT_V8.bin"
+          ls -lh "$GITHUB_WORKSPACE/STI2D_MATHS_LIGHT_V8.nwa" "$GITHUB_WORKSPACE/STI2D_MATHS_LIGHT_V8.bin"
+      - name: Attach verified app
+        uses: actions/upload-artifact@v4
+        with:
+          name: STI2D_MATHS_LIGHT_V8
+          path: |
+            STI2D_MATHS_LIGHT_V8.nwa
+            STI2D_MATHS_LIGHT_V8.bin
+          if-no-files-found: error
