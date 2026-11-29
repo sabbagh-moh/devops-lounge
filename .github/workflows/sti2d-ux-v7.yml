@@ -1,0 +1,46 @@
+name: Build STI2D Maths V7 Autopilot NWA
+on:
+  push:
+    branches:
+      - sti2d-os-native-build
+    paths:
+      - ".sti2d-ux-v7/**"
+      - ".github/workflows/sti2d-ux-v7.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official app requirements
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev make python3 xz-utils patch
+      - name: Assemble verified source
+        run: |
+          git clone --depth 1 https://github.com/numworks/epsilon.git /tmp/epsilon
+          APP=/tmp/epsilon/epsilon/external_apps/sti2d_mathux
+          mkdir -p "$APP/src"
+          cp .sti2d-ux-v6/main.c .sti2d-ux-v6/engine.c .sti2d-ux-v6/engine.h "$APP/src/"
+          base64 -d .sti2d-ux-v7/patch_bundle.xz.b64 | xz -d > /tmp/sti2d-v7-patch.tar
+          mkdir -p /tmp/sti2d-v7-patch
+          tar -xf /tmp/sti2d-v7-patch.tar -C /tmp/sti2d-v7-patch
+          cp /tmp/sti2d-v7-patch/{wizard.c,autopilot.c} "$APP/src/"
+          cd "$APP/src"
+          patch -p1 < /tmp/sti2d-v7-patch/main.patch
+          patch -p1 < /tmp/sti2d-v7-patch/engine.patch
+          python3 -c "import struct,zlib; from pathlib import Path; w,h=55,56; buf=b''.join(bytes([0])+b''.join(bytes((95,120,240,255)) if (x-27)**2+(y-28)**2<490 else bytes((14,17,28,255)) for x in range(w)) for y in range(h)); chunk=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);Path('icon.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(buf,9))+chunk(b'IEND',b''))"
+          printf '%s\n' 'APP_NAME = sti2d_mathux' 'APP_ICON = src/icon.png' 'OUTPUT_DIR = output' 'SOURCES = $(addprefix src/, main.c engine.c)' 'include ../build/external_app.mak' 'LDFLAGS += -lm' > "$APP/Makefile"
+          test "$(wc -c < main.c)" -gt 45000
+      - name: Compile real EADK binary
+        run: |
+          cd /tmp/epsilon/epsilon/external_apps/sti2d_mathux
+          make PLATFORM=device build
+          cp output/device/sti2d_mathux.nwa "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa"
+          file "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa"
+          ls -lh "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa"
+      - name: Deliver NWA
+        uses: actions/upload-artifact@v4
+        with:
+          name: STI2D_MATHS_AUTOPILOT_V7
+          path: STI2D_MATHS_AUTOPILOT_V7.nwa
+          if-no-files-found: error
