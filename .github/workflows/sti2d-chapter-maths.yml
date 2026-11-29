@@ -23,7 +23,7 @@ jobs:
           APP=/tmp/epsilon/epsilon/external_apps/sti2d_maths
           mkdir -p "$APP/src"
           cp .sti2d-chapter-maths/src/main.c "$APP/src/main.c"
-          cp .sti2d-src/sti2d_os_native/src/icon.png "$APP/src/icon.png"
+          printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAADcAAAA4CAYAAABZjWCTAAABm0lEQVR42u3ax1aDUBSFYd7REnt6772rsWuMPqcQAkYzPl4WUzUHQuDuLAb/A3wjytmKoii0w4W4EBfi0HGJQ5WSEZVSEY1SRxqlRZljjbIndrnTOeXP7ArncyqKpMbFD1RKWLmAlS50KkV1KosqMV0eXGxf9RRWietUFdUSi+Bw0b2PrcLqSbtGauEvzk9YU9RKG/7ggoC1Mga1M8Z2cUHCOllRztgOTgZYV9TLm97iZIL1rQqmNzgZYYOiScOiuRlOZtiwZNKo/OkeJzts7BaHALus2DnGocCuqg5xSLDr2pImIjYODTapO8GBwW4aTBwi7NaquVyPQ4Xdtb7W41Bh9ywcKOyhzcChwlg4VNhjh4FDhT11v3k4RBgLhwp77jFwqLCXPhOHCJtycKiw6YCBQ4W9Dla8r4Idgf2OQ4PNhg5waLDZaOXsH8oOwP7GocDe3OCswGH/42SHvY9Xm90KgGG8Kw8ojH+fA4Q5u6yCwZzfxIFg7tYMIDD3OxQA2OYLogAf0P5tv3x6Vwx+tefh91i4twxxIQ6oH+81nxCIwrRuAAAAAElFTkSuQmCC' | base64 -d > "$APP/src/icon.png"
           printf '%s\n' \
             'APP_NAME = sti2d_maths' \
             'APP_ICON = src/icon.png' \
