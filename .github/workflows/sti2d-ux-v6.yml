@@ -1,0 +1,44 @@
+name: Build STI2D Maths UX V6 NWA
+on:
+  push:
+    branches:
+      - sti2d-os-native-build
+    paths:
+      - ".sti2d-ux-v6/**"
+      - ".github/workflows/sti2d-ux-v6.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM C toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev make python3
+      - name: Fetch official NumWorks EADK build system
+        run: |
+          git clone --depth 1 https://github.com/numworks/epsilon.git /tmp/epsilon
+          APP=/tmp/epsilon/epsilon/external_apps/sti2d_mathux
+          mkdir -p "$APP/src"
+          cp .sti2d-ux-v6/main.c .sti2d-ux-v6/engine.c .sti2d-ux-v6/engine.h "$APP/src/"
+          python3 -c "import struct,zlib; from pathlib import Path; w,h=55,56; buf=b''.join(bytes([0])+b''.join(bytes((95,120,240,255)) if (x-27)**2+(y-28)**2<490 else bytes((14,17,28,255)) for x in range(w)) for y in range(h)); chunk=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);Path('/tmp/epsilon/epsilon/external_apps/sti2d_mathux/src/icon.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(buf,9))+chunk(b'IEND',b''))"
+          printf '%s\n' \
+            'APP_NAME = sti2d_mathux' \
+            'APP_ICON = src/icon.png' \
+            'OUTPUT_DIR = output' \
+            'SOURCES = $(addprefix src/, main.c engine.c)' \
+            'include ../build/external_app.mak' \
+            'LDFLAGS += -lm' > "$APP/Makefile"
+          test "$(wc -c < "$APP/src/main.c")" -gt 44000
+      - name: Compile real NWA with official EADK
+        run: |
+          cd /tmp/epsilon/epsilon/external_apps/sti2d_mathux
+          make PLATFORM=device build
+          cp output/device/sti2d_mathux.nwa "$GITHUB_WORKSPACE/STI2D_MATHS_UX_V6.nwa"
+          file "$GITHUB_WORKSPACE/STI2D_MATHS_UX_V6.nwa"
+          ls -lh "$GITHUB_WORKSPACE/STI2D_MATHS_UX_V6.nwa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STI2D_MATHS_UX_V6_NWA
+          path: STI2D_MATHS_UX_V6.nwa
+          if-no-files-found: error
