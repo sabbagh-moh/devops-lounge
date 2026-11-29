@@ -21,7 +21,7 @@ jobs:
           APP=/tmp/epsilon/epsilon/external_apps/sti2d_mathux
           mkdir -p "$APP/src"
           cp .sti2d-ux-v6/main.c .sti2d-ux-v6/engine.c .sti2d-ux-v6/engine.h "$APP/src/"
-          cp .sti2d-ux-v7/wizard.c .sti2d-ux-v7/autopilot.c "$APP/src/"
+          cp .sti2d-ux-v7/wizard.c .sti2d-ux-v7/autopilot.c .sti2d-ux-v7/syscalls.c "$APP/src/"
           python3 .sti2d-ux-v7/patch.py "$APP/src"
           gcc -std=c11 -O2 -Wall -Wextra -Werror -I "$APP/src" "$APP/src/engine.c" .sti2d-ux-v7/test_v7.c -lm -o /tmp/sti2d-v7-tests
           /tmp/sti2d-v7-tests
@@ -29,7 +29,7 @@ jobs:
           base64 -d "$GITHUB_WORKSPACE/.sti2d-ux-v7/icon_calc.b64" > icon.png
           file icon.png
           python3 -c "from PIL import Image;im=Image.open('icon.png');assert im.size==(55,56),im.size" 2>/dev/null || echo "PNG decoded and file verified above"
-          printf '%s\n' 'APP_NAME = sti2d_mathux' 'APP_ICON = src/icon.png' 'OUTPUT_DIR = output' 'SOURCES = $(addprefix src/, main.c engine.c)' 'include ../build/external_app.mak' > "$APP/Makefile"
+          printf '%s\n' 'APP_NAME = sti2d_mathux' 'APP_ICON = src/icon.png' 'OUTPUT_DIR = output' 'SOURCES = $(addprefix src/, main.c engine.c syscalls.c)' 'include ../build/external_app.mak' > "$APP/Makefile"
           sed -i 's|$(LDFLAGS) $^ -o $@|$(LDFLAGS) $^ -lm -lnosys -o $@|' /tmp/epsilon/epsilon/external_apps/build/external_app.mak
           test "$(wc -c < main.c)" -gt 45000
           grep -q "auto_study" main.c
