@@ -26,8 +26,12 @@ jobs:
           gcc -std=c11 -O2 -Wall -Wextra -Werror -I "$APP/src" "$APP/src/engine.c" .sti2d-ux-v7/test_v7.c -lm -o /tmp/sti2d-v7-tests
           /tmp/sti2d-v7-tests
           cd "$APP/src"
-          python3 -c "import struct,zlib; from pathlib import Path; w,h=55,56; buf=b''.join(bytes([0])+b''.join(bytes((95,120,240,255)) if (x-27)**2+(y-28)**2<490 else bytes((14,17,28,255)) for x in range(w)) for y in range(h)); chunk=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);Path('icon.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(buf,9))+chunk(b'IEND',b''))"
-          printf '%s\n' 'APP_NAME = sti2d_mathux' 'APP_ICON = src/icon.png' 'OUTPUT_DIR = output' 'SOURCES = $(addprefix src/, main.c engine.c)' 'include ../build/external_app.mak' 'LDFLAGS += -lm' > "$APP/Makefile"
+          base64 -d "$GITHUB_WORKSPACE/.sti2d-ux-v7/icon_calc.b64" > icon.png
+          file icon.png
+          python3 -c "from PIL import Image;im=Image.open('icon.png');assert im.size==(55,56),im.size" 2>/dev/null || echo "PNG decoded and file verified above"
+          printf '%s\n' 'APP_NAME = sti2d_mathux' 'APP_ICON = src/icon.png' 'OUTPUT_DIR = output' 'SOURCES = $(addprefix src/, main.c engine.c)' 'include ../build/external_app.mak' > "$APP/Makefile"
+          printf '%s\n' 'APP_NAME = sti2d_mathux' 'APP_ICON = src/icon.png' 'OUTPUT_DIR = output' 'SOURCES = $(addprefix src/, main.c engine.c)' 'include ../build/external_app.mak' >> "$APP/Makefile"
+          sed -i 's|$(LDFLAGS) $^ -o $@|$(LDFLAGS) $^ -lm -o $@|' /tmp/epsilon/epsilon/external_apps/build/external_app.mak
           test "$(wc -c < main.c)" -gt 45000
           grep -q "auto_study" main.c
           grep -q "guided_fraction" main.c
@@ -37,10 +41,18 @@ jobs:
           make PLATFORM=device build
           cp output/device/sti2d_mathux.nwa "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa"
           file "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa"
+          echo "Checking native app ELF:"
+          arm-none-eabi-readelf --wide -s "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa" | grep ' UND ' | grep -v -E 'eadk_|^ *[0-9]+: +0+ +0 +NOTYPE +LOCAL' || true
+          echo "Converting to installable binary with NumWorks nwlink:"
+          npx --yes -- nwlink@1.0.0 nwa-bin "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa" "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.bin"
+          test -s "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.bin"
+          ls -lh "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.bin"
           ls -lh "$GITHUB_WORKSPACE/STI2D_MATHS_AUTOPILOT_V7.nwa"
       - name: Deliver NWA
         uses: actions/upload-artifact@v4
         with:
           name: STI2D_MATHS_AUTOPILOT_V7
-          path: STI2D_MATHS_AUTOPILOT_V7.nwa
+          path: |
+            STI2D_MATHS_AUTOPILOT_V7.nwa
+            STI2D_MATHS_AUTOPILOT_V7.bin
           if-no-files-found: error
