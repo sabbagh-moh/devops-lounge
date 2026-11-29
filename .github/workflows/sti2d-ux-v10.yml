@@ -1,0 +1,54 @@
+name: Build STI2D Maths Study V10 Native
+on:
+  push:
+    branches:
+      - sti2d-os-native-build
+    paths:
+      - ".sti2d-ux-v10/**"
+      - ".github/workflows/sti2d-ux-v10.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev make python3 xz-utils
+      - name: Prepare V10 app and verify source integrity
+        run: |
+          git clone --depth 1 https://github.com/numworks/epsilon.git /tmp/epsilon
+          APP=/tmp/epsilon/epsilon/external_apps/sti2d_mathstudy
+          mkdir -p "$APP/src"
+          cp .sti2d-ux-v6/main.c .sti2d-ux-v6/engine.c .sti2d-ux-v6/engine.h "$APP/src/"
+          cp .sti2d-ux-v7/wizard.c .sti2d-ux-v7/autopilot.c .sti2d-ux-v7/syscalls.c "$APP/src/"
+          base64 -d .sti2d-ux-v10/source_bundle.tar.xz.b64 | xz -d > /tmp/sti2d_v10.tar
+          mkdir -p /tmp/v10
+          tar -xf /tmp/sti2d_v10.tar -C /tmp/v10
+          for n in mathdraw.c exercises.c handwritten.c v9_ui.c v9_worksheet.c patch_v10.py; do test -s "/tmp/v10/$n"; done
+          cp /tmp/v10/*.c "$APP/src/"
+          python3 .sti2d-ux-v7/patch.py "$APP/src"
+          python3 .sti2d-ux-v8/ux_patch.py "$APP/src/main.c"
+          python3 /tmp/v10/patch_v10.py "$APP/src/main.c"
+          python3 .sti2d-ux-v8/icon_make.py "$APP/src/icon.png"
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -I "$APP/src" "$APP/src/engine.c" .sti2d-ux-v7/test_v7.c -lm -o /tmp/math-tests
+          /tmp/math-tests
+          printf '%s\n' 'APP_NAME = sti2d_mathstudy' 'APP_ICON = src/icon.png' 'OUTPUT_DIR = output' 'SOURCES = $(addprefix src/, main.c engine.c syscalls.c)' 'include ../build/external_app.mak' > "$APP/Makefile"
+          sed -i 's|$(LDFLAGS) $^ -o $@|$(LDFLAGS) $^ -lm -lnosys -o $@|' /tmp/epsilon/epsilon/external_apps/build/external_app.mak
+      - name: Build and verify NWA conversion
+        run: |
+          cd /tmp/epsilon/epsilon/external_apps/sti2d_mathstudy
+          make PLATFORM=device build
+          cp output/device/sti2d_mathstudy.nwa "$GITHUB_WORKSPACE/STI2D_MATHS_STUDY_V10.nwa"
+          file "$GITHUB_WORKSPACE/STI2D_MATHS_STUDY_V10.nwa"
+          npx --yes -- nwlink@1.0.0 nwa-bin "$GITHUB_WORKSPACE/STI2D_MATHS_STUDY_V10.nwa" "$GITHUB_WORKSPACE/STI2D_MATHS_STUDY_V10.bin"
+          test -s "$GITHUB_WORKSPACE/STI2D_MATHS_STUDY_V10.bin"
+          ls -lh "$GITHUB_WORKSPACE"/STI2D_MATHS_STUDY_V10.*
+      - name: Upload verified native app
+        uses: actions/upload-artifact@v4
+        with:
+          name: STI2D_MATHS_STUDY_V10_NWA
+          path: |
+            STI2D_MATHS_STUDY_V10.nwa
+            STI2D_MATHS_STUDY_V10.bin
+          if-no-files-found: error
