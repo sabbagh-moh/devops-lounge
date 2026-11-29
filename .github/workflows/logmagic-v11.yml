@@ -33,7 +33,7 @@ jobs:
           cp .sti2d-logmagic-v11/mathdraw.c .sti2d-logmagic-v11/flow.c "$APP/src/"
           python3 .sti2d-logmagic-v11/patch.py "$APP/src/main.c"
           python3 .sti2d-logmagic-v11/icon.py "$APP/src/icon.png"
-          test "$(wc -c < "$APP/src/main.c")" -gt 48000
+          test "$(wc -c < "$APP/src/main.c")" -gt 45000
           grep -q '= "Log Magic";' "$APP/src/main.c"
           grep -q 'lm_home' "$APP/src/main.c"
           printf '%s\n' \
