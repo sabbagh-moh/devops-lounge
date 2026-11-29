@@ -1,0 +1,47 @@
+name: Build Maths STI2D Chapter Native NWA
+
+on:
+  push:
+    branches:
+      - sti2d-os-native-build
+    paths:
+      - ".sti2d-chapter-maths/**"
+      - ".github/workflows/sti2d-chapter-maths.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev make python3
+      - name: Prepare app
+        run: |
+          git clone --depth 1 https://github.com/numworks/epsilon.git /tmp/epsilon
+          APP=/tmp/epsilon/epsilon/external_apps/sti2d_maths
+          mkdir -p "$APP/src"
+          cp .sti2d-chapter-maths/src/main.c "$APP/src/main.c"
+          cp .sti2d-src/sti2d_os_native/src/icon.png "$APP/src/icon.png"
+          printf '%s\n' \
+            'APP_NAME = sti2d_maths' \
+            'APP_ICON = src/icon.png' \
+            'OUTPUT_DIR = output' \
+            'SOURCES = $(addprefix src/, main.c)' \
+            'include ../build/external_app.mak' \
+            'LDFLAGS += -lm' > "$APP/Makefile"
+          test "$(wc -c < "$APP/src/main.c")" -ge 40000
+      - name: Compile external app for device
+        run: |
+          cd /tmp/epsilon/epsilon/external_apps/sti2d_maths
+          make PLATFORM=device build
+          cp output/device/sti2d_maths.nwa "$GITHUB_WORKSPACE/STI2D_MATHS_CHAPITRE.nwa"
+          file "$GITHUB_WORKSPACE/STI2D_MATHS_CHAPITRE.nwa"
+          ls -lh "$GITHUB_WORKSPACE/STI2D_MATHS_CHAPITRE.nwa"
+      - name: Upload compiled NWA
+        uses: actions/upload-artifact@v4
+        with:
+          name: STI2D_MATHS_CHAPITRE_NWA
+          path: STI2D_MATHS_CHAPITRE.nwa
+          if-no-files-found: error
